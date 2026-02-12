@@ -1,6 +1,8 @@
 # ui/panel_filtros.py
 import tkinter as tk
-from tkinter import ttk, StringVar, DoubleVar, BooleanVar
+from tkinter import StringVar, DoubleVar, BooleanVar
+import ttkbootstrap as ttk
+from ttkbootstrap.constants import *
 from datetime import datetime, timedelta
 import pandas as pd
 
@@ -19,9 +21,11 @@ class PanelFiltros:
         self.frame = ttk.Frame(self.parent)
         
         # Canvas con scrollbar
-        self.canvas = tk.Canvas(self.frame, highlightthickness=0)
+        # Usar el color de fondo correcto para el canvas
+        bg_color = ttk.Style().colors.bg
+        self.canvas = tk.Canvas(self.frame, highlightthickness=0, bg=bg_color)
         scrollbar = ttk.Scrollbar(self.frame, orient="vertical", command=self.canvas.yview)
-        self.scrollable_frame = ttk.Frame(self.canvas)
+        self.scrollable_frame = ttk.Frame(self.canvas, style='TFrame')
         
         self.scrollable_frame.bind(
             "<Configure>",
@@ -52,15 +56,12 @@ class PanelFiltros:
         # Separador
         ttk.Separator(self.scrollable_frame, orient='horizontal').pack(fill=tk.X, pady=15)
         
-        # Sección: Filtros por Columnas Específicas
-        self.crear_seccion_columnas()
-        
         # Botones de acción
         self.crear_botones_accion()
     
     def crear_seccion_fechas(self):
         """Crea la sección de filtros por fecha"""
-        frame = ttk.LabelFrame(self.scrollable_frame, text="📅 Filtros por Fecha", padding=10)
+        frame = ttk.LabelFrame(self.scrollable_frame, text="📅 Filtros por Fecha")
         frame.pack(fill=tk.X, pady=(0, 10))
         
         # Fecha inicio
@@ -70,7 +71,7 @@ class PanelFiltros:
         entry_inicio.grid(row=0, column=1, padx=(5, 0), pady=5)
         ttk.Button(frame, text="Hoy", 
                   command=lambda: self.var_fecha_inicio.set(datetime.now().strftime('%Y-%m-%d')),
-                  width=6).grid(row=0, column=2, padx=(5, 0))
+                  width=6, bootstyle="secondary-outline").grid(row=0, column=2, padx=(5, 0))
         
         # Fecha fin
         ttk.Label(frame, text="Hasta:").grid(row=1, column=0, sticky='w', pady=5)
@@ -79,7 +80,7 @@ class PanelFiltros:
         entry_fin.grid(row=1, column=1, padx=(5, 0), pady=5)
         ttk.Button(frame, text="Hoy", 
                   command=lambda: self.var_fecha_fin.set(datetime.now().strftime('%Y-%m-%d')),
-                  width=6).grid(row=1, column=2, padx=(5, 0))
+                  width=6, bootstyle="secondary-outline").grid(row=1, column=2, padx=(5, 0))
         
         # Opciones rápidas
         ttk.Label(frame, text="Rápido:").grid(row=2, column=0, sticky='w', pady=5)
@@ -105,7 +106,7 @@ class PanelFiltros:
 
     def crear_seccion_precios(self):
         """Crea la sección de filtros por precio/valor"""
-        frame = ttk.LabelFrame(self.scrollable_frame, text="💰 Filtros por Valor", padding=10)
+        frame = ttk.LabelFrame(self.scrollable_frame, text="💰 Filtros por Valor")
         frame.pack(fill=tk.X, pady=(0, 10))
         
         # Mínimo
@@ -118,29 +119,18 @@ class PanelFiltros:
         self.var_precio_max = DoubleVar(value=0.0)
         ttk.Entry(frame, textvariable=self.var_precio_max, width=15).grid(row=1, column=1, padx=5)
 
-    def crear_seccion_columnas(self):
-        """Crea la sección para seleccionar columnas"""
-        frame = ttk.LabelFrame(self.scrollable_frame, text="📊 Columnas Visibles", padding=10)
-        frame.pack(fill=tk.X, pady=(0, 10))
-        
-        self.listbox_columnas = tk.Listbox(frame, selectmode=tk.MULTIPLE, height=5)
-        self.listbox_columnas.pack(fill=tk.X, expand=True, pady=5)
-        
-        # Nota
-        ttk.Label(frame, text="* Seleccione para ocultar", 
-                 font=('Segoe UI', 8), foreground='gray').pack(anchor='w')
-
     def crear_botones_accion(self):
         """Crea los botones de aplicar y limpiar"""
-        frame = ttk.Frame(self.scrollable_frame)
+        frame = ttk.Frame(self.scrollable_frame, style='TFrame')
         frame.pack(fill=tk.X, pady=20)
         
         ttk.Button(frame, text="Aplicar Filtros", 
                   command=self.aplicar_filtros,
-                  style='Primary.TButton').pack(fill=tk.X, pady=2)
+                  bootstyle="primary").pack(fill=tk.X, pady=2)
                   
         ttk.Button(frame, text="Limpiar Todo", 
-                  command=self.limpiar_filtros).pack(fill=tk.X, pady=2)
+                  command=self.limpiar_filtros,
+                  bootstyle="secondary-outline").pack(fill=tk.X, pady=2)
 
     def aplicar_filtros(self):
         """Recopila los filtros y llama al callback"""

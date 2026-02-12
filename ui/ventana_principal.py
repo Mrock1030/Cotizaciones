@@ -1,7 +1,8 @@
 # ui/ventana_principal.py
 import tkinter as tk
-from tkinter import ttk, Menu, messagebox, filedialog, simpledialog
-import tkinter.font as tkFont
+from tkinter import Menu, messagebox, filedialog, simpledialog
+import ttkbootstrap as ttk
+from ttkbootstrap.constants import *
 import os
 import sys
 from datetime import datetime
@@ -13,13 +14,12 @@ from ui.panel_filtros import PanelFiltros
 from ui.panel_resultado import PanelResultados
 from core.buscador_avanzado import BuscadorAvanzado
 from core.exportador import Exportador
-from core.procesador_excel import ProcesadorExcel
 from utils.config_manager import ConfigManager
 from utils.logger import LoggerMCP
 
 class VentanaPrincipal:
     def __init__(self):
-        self.root = tk.Tk()
+        self.root = ttk.Window(themename="cyborg")
         self.root.title("MCP Cotizaciones Pro v1.0 - Sistema de Búsqueda Inteligente")
         self.root.geometry("1400x900")
         
@@ -35,9 +35,6 @@ class VentanaPrincipal:
         
         # Configurar ícono
         self.configurar_icono()
-        
-        # Configurar estilos
-        self.configurar_estilos()
         
         # Crear interfaz
         self.crear_menu()
@@ -76,60 +73,6 @@ class VentanaPrincipal:
                     break
         except:
             pass  # Si no hay ícono, usar el por defecto
-    
-    def configurar_estilos(self):
-        """Configura estilos personalizados para la aplicación"""
-        # Crear estilo ttk
-        self.style = ttk.Style()
-        self.style.theme_use('clam')
-        
-        # Paleta de colores moderna
-        self.colores = {
-            'primary': '#2c3e50',      # Azul oscuro
-            'secondary': '#3498db',     # Azul brillante
-            'success': '#27ae60',       # Verde
-            'danger': '#e74c3c',        # Rojo
-            'warning': '#f39c12',       # Naranja
-            'info': '#3498db',          # Azul
-            'light': '#ecf0f1',         # Gris claro
-            'dark': '#2c3e50',          # Gris oscuro
-            'background': '#f8f9fa',    # Fondo claro
-            'surface': '#ffffff',       # Superficie blanca
-            'border': '#dee2e6'         # Borde gris
-        }
-        
-        # Configurar estilos base
-        self.root.configure(bg=self.colores['background'])
-        
-        # Configurar estilos ttk
-        self.style.configure('TButton', 
-                           padding=8, 
-                           font=('Segoe UI', 10),
-                           background=self.colores['secondary'],
-                           foreground='white')
-        
-        self.style.configure('Primary.TButton',
-                           background=self.colores['secondary'],
-                           foreground='white',
-                           borderwidth=0,
-                           focuscolor='none')
-        
-        self.style.configure('Secondary.TButton',
-                           background=self.colores['light'],
-                           foreground=self.colores['dark'],
-                           borderwidth=0)
-        
-        self.style.configure('Title.TLabel',
-                           font=('Segoe UI', 16, 'bold'),
-                           foreground=self.colores['primary'])
-        
-        self.style.configure('Subtitle.TLabel',
-                           font=('Segoe UI', 12),
-                           foreground=self.colores['dark'])
-        
-        self.style.map('Primary.TButton',
-                      background=[('active', self.colores['primary']),
-                                ('disabled', self.colores['light'])])
     
     def centrar_ventana(self):
         """Centra la ventana en la pantalla"""
@@ -250,7 +193,7 @@ class VentanaPrincipal:
                 nombre_corto = os.path.basename(archivo)
                 self.submenu_recientes.add_command(
                     label=f"📄 {nombre_corto}",
-                    command=lambda f=archivo: self.cargar_excel(f)
+                    command=lambda f=archivo: self.abrir_excel(f)
                 )
             self.submenu_recientes.add_separator()
             self.submenu_recientes.add_command(
@@ -287,18 +230,19 @@ class VentanaPrincipal:
     def crear_widgets_principales(self):
         """Crea los widgets principales de la interfaz"""
         # Frame principal con padding
-        main_frame = ttk.Frame(self.root, padding="10")
+        main_frame = ttk.Frame(self.root, padding=20)
         main_frame.pack(fill=tk.BOTH, expand=True)
         
         # Panel superior (Título y archivo)
         self.crear_panel_superior(main_frame)
         
         # Separador
-        ttk.Separator(main_frame, orient='horizontal').pack(fill=tk.X, pady=10)
+        # Eliminamos el separador antiguo para un look más limpio
+        # ttk.Separator(main_frame, orient='horizontal').pack(fill=tk.X, pady=10)
         
         # Panel de búsqueda
         self.panel_busqueda = PanelBusqueda(main_frame, self.realizar_busqueda)
-        self.panel_busqueda.pack(fill=tk.X, pady=(0, 10))
+        self.panel_busqueda.pack(fill=tk.X, pady=(10, 20))
         
         # Panel de contenido principal
         content_frame = ttk.Frame(main_frame)
@@ -306,7 +250,7 @@ class VentanaPrincipal:
         
         # Panel de filtros (izquierda)
         self.panel_filtros = PanelFiltros(content_frame, self.aplicar_filtros)
-        self.panel_filtros.pack(side=tk.LEFT, fill=tk.Y, padx=(0, 10))
+        self.panel_filtros.pack(side=tk.LEFT, fill=tk.Y, padx=(0, 20))
         
         # Panel de resultados (derecha)
         self.panel_resultados = PanelResultados(content_frame)
@@ -327,13 +271,14 @@ class VentanaPrincipal:
         
         ttk.Label(title_frame, 
                  text="📊 MCP Cotizaciones Pro",
-                 style='Title.TLabel').pack(side=tk.LEFT)
+                 font=('Segoe UI', 22, 'bold'),
+                 bootstyle="primary").pack(side=tk.LEFT)
         
         # Versión
         ttk.Label(title_frame,
                  text="v1.0",
-                 font=('Segoe UI', 10),
-                 foreground=self.colores['secondary']).pack(side=tk.LEFT, padx=(10, 0))
+                 font=('Segoe UI', 10, 'bold'),
+                 bootstyle="secondary").pack(side=tk.LEFT, padx=(10, 0), pady=(10, 0))
         
         # Información del archivo
         self.info_archivo_frame = ttk.Frame(info_frame)
@@ -341,14 +286,14 @@ class VentanaPrincipal:
         
         self.lbl_archivo = ttk.Label(self.info_archivo_frame,
                                     text="📁 Ningún archivo cargado",
-                                    font=('Segoe UI', 10),
-                                    foreground=self.colores['dark'])
+                                    font=('Segoe UI', 11),
+                                    bootstyle="secondary")
         self.lbl_archivo.pack(side=tk.LEFT)
         
         self.lbl_estadisticas = ttk.Label(self.info_archivo_frame,
                                          text="",
                                          font=('Segoe UI', 9),
-                                         foreground=self.colores['secondary'])
+                                         bootstyle="info")
         self.lbl_estadisticas.pack(side=tk.LEFT, padx=(10, 0))
         
         # Botones a la derecha
@@ -358,25 +303,26 @@ class VentanaPrincipal:
         self.btn_cargar = ttk.Button(btn_frame,
                                     text="📂 Cargar Excel",
                                     command=self.abrir_excel,
-                                    style='Primary.TButton')
-        self.btn_cargar.pack(side=tk.LEFT, padx=(0, 5))
+                                    bootstyle="primary")
+        self.btn_cargar.pack(side=tk.LEFT, padx=(0, 10))
         
         self.btn_recargar = ttk.Button(btn_frame,
                                       text="🔄 Recargar",
                                       command=self.recargar_archivo,
-                                      style='Secondary.TButton',
+                                      bootstyle="secondary",
                                       state='disabled')
         self.btn_recargar.pack(side=tk.LEFT)
     
     def crear_barra_estado(self):
         """Crea la barra de estado inferior"""
-        self.status_frame = ttk.Frame(self.root, relief=tk.SUNKEN)
+        self.status_frame = ttk.Frame(self.root, bootstyle="secondary")
         self.status_frame.pack(side=tk.BOTTOM, fill=tk.X)
         
         # Mensaje de estado
         self.lbl_estado = ttk.Label(self.status_frame, 
                                    text="Listo", 
-                                   font=('Segoe UI', 9))
+                                   font=('Segoe UI', 9),
+                                   bootstyle="inverse-secondary")
         self.lbl_estado.pack(side=tk.LEFT, padx=5)
 
     def configurar_atajos(self):
@@ -401,12 +347,13 @@ class VentanaPrincipal:
             self.lbl_archivo.config(text=f"⏳ Cargando {os.path.basename(ruta)}...")
             self.root.update()
             
-            procesador = ProcesadorExcel()
-            self.datos_excel = procesador.leer_excel(ruta)
             self.archivo_actual = ruta
             
             # Inicializar buscador
-            self.buscador = BuscadorAvanzado(self.datos_excel)
+            self.logger.info(f"Iniciando buscador con archivo: {ruta}")
+            # Aseguramos que se pase la ruta como string para evitar errores si ruta viene sucia
+            self.buscador = BuscadorAvanzado(str(ruta))
+            self.datos_excel = self.buscador.dataframes
             
             # Actualizar UI
             self.lbl_archivo.config(text=f"📁 {os.path.basename(ruta)}")
@@ -419,6 +366,7 @@ class VentanaPrincipal:
             self.lbl_estadisticas.config(text=f"({total} registros)")
             self.lbl_estado.config(text=f"Archivo cargado: {ruta}")
             
+            messagebox.showinfo("Carga Exitosa", f"El archivo se ha cargado correctamente:\n{os.path.basename(ruta)}")
         except Exception as e:
             self.logger.error(f"Error al cargar archivo: {e}")
             messagebox.showerror("Error", f"No se pudo cargar el archivo:\n{e}")
@@ -434,7 +382,7 @@ class VentanaPrincipal:
             self.lbl_estado.config(text="Buscando...")
             self.root.update()
             
-            resultados = self.buscador.buscar(terminos, **config)
+            resultados = self.buscador.buscar_avanzada(terminos, config)
             self.panel_resultados.mostrar_resultados(resultados)
             self.resultados_actuales = resultados
             
@@ -487,4 +435,18 @@ class VentanaPrincipal:
     def mostrar_tutorial(self): pass
     def mostrar_acerca(self): pass
     def reportar_problema(self): pass
-    def aplicar_filtros(self, filtros): pass
+    
+    def aplicar_filtros(self, filtros):
+        """Aplica los filtros avanzados a los resultados actuales"""
+        if not self.resultados_actuales:
+            messagebox.showwarning("Filtros", "Primero realiza una búsqueda para aplicar filtros.")
+            return
+            
+        try:
+            self.lbl_estado.config(text="Aplicando filtros...")
+            resultados_filtrados = self.buscador.filtrar_resultados(self.resultados_actuales, filtros)
+            self.panel_resultados.mostrar_resultados(resultados_filtrados)
+            self.lbl_estado.config(text=f"Filtros aplicados. Resultados: {sum(len(df) for df in resultados_filtrados.values())}")
+        except Exception as e:
+            self.logger.error(f"Error al filtrar: {e}")
+            messagebox.showerror("Error", f"Error al aplicar filtros: {e}")

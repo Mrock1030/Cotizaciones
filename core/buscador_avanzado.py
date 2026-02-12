@@ -133,12 +133,15 @@ class BuscadorAvanzado:
     def _detectar_columnas_comunes(self, hoja: str, df: pd.DataFrame):
         """Detecta columnas comunes por nombre"""
         columnas_comunes = {
-            'fecha': ['fecha', 'date', 'fecha_cotizacion', 'fecha_emision'],
+            'fecha': ['fecha', 'date', 'fecha_cotizacion', 'fecha_emision', 'created', 'creado', 'edicion', 'modificado'],
             'precio': ['precio', 'price', 'valor', 'monto', 'total'],
             'producto': ['producto', 'product', 'item', 'articulo', 'descripcion'],
             'cliente': ['cliente', 'client', 'nombre', 'empresa'],
+            'producto': ['producto', 'product', 'item', 'articulo', 'descripcion', 'nombre', 'detalle'],
+            'cliente': ['cliente', 'client', 'empresa'],
             'cantidad': ['cantidad', 'quantity', 'qty', 'unidades'],
-            'codigo': ['codigo', 'code', 'sku', 'referencia']
+            'codigo': ['codigo', 'code', 'sku', 'referencia'],
+            'usuario': ['usuario', 'user', 'editor', 'autor', 'responsable', 'quien', 'modificado_por']
         }
         
         for tipo, posibles_nombres in columnas_comunes.items():
@@ -148,6 +151,29 @@ class BuscadorAvanzado:
                     if hoja not in self.columnas_detectadas[tipo]:
                         self.columnas_detectadas[tipo].append(hoja)
                     break
+
+    def _obtener_columna_por_tipo(self, df: pd.DataFrame, tipo: str) -> Optional[str]:
+        """Busca una columna en el DF que coincida con el tipo especificado"""
+        mapa_nombres = {
+            'fecha': ['edicion', 'modificado', 'modified', 'fecha', 'date', 'created', 'creado', 'time'],
+            'producto': ['producto', 'product', 'item', 'articulo', 'descripcion', 'nombre', 'detalle'],
+            'usuario': ['usuario', 'user', 'editor', 'autor', 'responsable', 'quien', 'modificado_por']
+        }
+        
+        posibles = mapa_nombres.get(tipo, [])
+        
+        # 1. Búsqueda exacta
+        for col in df.columns:
+            if str(col).lower() in posibles:
+                return col
+                
+        # 2. Búsqueda parcial
+        for col in df.columns:
+            col_lower = str(col).lower()
+            if any(p in col_lower for p in posibles):
+                return col
+                
+        return None
     
     def buscar_avanzada(self, terminos: str, config: Dict = None) -> Dict[str, pd.DataFrame]:
         """Búsqueda avanzada con múltiples criterios"""
@@ -185,6 +211,24 @@ class BuscadorAvanzado:
                 # Limitar resultados si es necesario
                 if busqueda_config.limite_resultados and len(df) > busqueda_config.limite_resultados:
                     df = df.head(busqueda_config.limite_resultados)
+                
+                # Identificar columnas relevantes para mostrar al principio
+                col_producto = self._obtener_columna_por_tipo(df, 'producto')
+                col_fecha = self._obtener_columna_por_tipo(df, 'fecha')
+                col_usuario = self._obtener_columna_por_tipo(df, 'usuario')
+                
+                # Agregar columna de Hoja para identificación
+                df.insert(0, 'Hoja', hoja)
+                
+                # Reordenar columnas para mostrar primero: Hoja, Producto, Fecha, Usuario
+                cols_prioritarias = ['Hoja']
+                if col_producto: cols_prioritarias.append(col_producto)
+                if col_fecha: cols_prioritarias.append(col_fecha)
+                if col_usuario: cols_prioritarias.append(col_usuario)
+                
+                # Completar con el resto de columnas
+                otras_cols = [c for c in df.columns if c not in cols_prioritarias]
+                df = df[cols_prioritarias + otras_cols]
                 
                 resultados[hoja] = df
         
@@ -294,6 +338,58 @@ class BuscadorAvanzado:
         
         return mask
     
+    def filtrar_resultados(self, resultados: Dict[str, pd.DataFrame], filtros: Dict) -> Dict[str, pd.DataFrame]:
+        """
+        Filtra los resultados actuales basado en Fecha y Monto.
+        """
+        resultados_filtrados = {}
+        
+        for hoja, df in resultados.items():
+            if df.empty:
+                continue
+                
+            df_filtrado = df.copy()
+            mask = pd.Series([True] * len(df_filtrado))
+            
+            # 1. Filtro de Fecha (Busca columnas datetime)
+            if filtros.get('fecha_inicio') or filtros.get('fecha_fin'):
+                date_cols = df_filtrado.select_dtypes(include=['datetime']).columns
+                # Si hay columnas de fecha, usamos la primera o todas
+                if not date_cols.empty:
+                    # Usamos una máscara combinada: si CUALQUIER columna de fecha cumple, pasa
+                    date_mask = pd.Series([False] * len(df_filtrado))
+                    for col in date_cols:
+                        col_mask = pd.Series([True] * len(df_filtrado))
+                        if filtros.get('fecha_inicio'):
+                            col_mask &= (df_filtrado[col] >= pd.to_datetime(filtros['fecha_inicio']))
+                        if filtros.get('fecha_fin'):
+                            col_mask &= (df_filtrado[col] <= pd.to_datetime(filtros['fecha_fin']) + timedelta(days=1)) # Incluir fin del día
+                        date_mask |= col_mask
+                    mask &= date_mask
+
+            # 2. Filtro de Monto (Busca columnas numéricas)
+            precio_min = filtros.get('precio_min', 0.0)
+            precio_max = filtros.get('precio_max', 0.0)
+            
+            if precio_min > 0 or precio_max > 0:
+                num_cols = df_filtrado.select_dtypes(include=['number']).columns
+                if not num_cols.empty:
+                    # Similar a fecha, si alguna columna numérica cumple el rango
+                    num_mask = pd.Series([False] * len(df_filtrado))
+                    for col in num_cols:
+                        col_mask = pd.Series([True] * len(df_filtrado))
+                        if precio_min > 0:
+                            col_mask &= (df_filtrado[col] >= precio_min)
+                        if precio_max > 0:
+                            col_mask &= (df_filtrado[col] <= precio_max)
+                        num_mask |= col_mask
+                    mask &= num_mask
+            
+            if mask.any():
+                resultados_filtrados[hoja] = df_filtrado[mask]
+                
+        return resultados_filtrados
+
     def aplicar_filtros(self, resultados: Dict[str, pd.DataFrame], filtros: Dict) -> Dict[str, pd.DataFrame]:
         """Aplica filtros adicionales a resultados existentes"""
         resultados_filtrados = {}

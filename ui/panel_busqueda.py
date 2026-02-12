@@ -1,7 +1,8 @@
 # ui/panel_busqueda.py
 import tkinter as tk
-from tkinter import ttk, StringVar, IntVar, BooleanVar
-import tkinter.font as tkFont
+from tkinter import StringVar, IntVar, BooleanVar
+import ttkbootstrap as ttk
+from ttkbootstrap.constants import *
 
 class PanelBusqueda:
     def __init__(self, parent, callback_busqueda):
@@ -16,22 +17,26 @@ class PanelBusqueda:
         # Frame principal
         self.frame = ttk.Frame(self.parent)
         
-        # Barra de búsqueda con efectos modernos
-        search_frame = ttk.Frame(self.frame)
-        search_frame.pack(fill=tk.X, expand=True)
+        # Contenedor tipo "Tarjeta" para la búsqueda
+        card_frame = ttk.Frame(self.frame, padding=20, bootstyle="secondary")
+        card_frame.pack(fill=tk.X, expand=True)
+        
+        # Layout de búsqueda
+        search_layout = ttk.Frame(card_frame, bootstyle="secondary")
+        search_layout.pack(fill=tk.X)
         
         # Icono de búsqueda
-        ttk.Label(search_frame, text="🔍", font=('Segoe UI', 14)).pack(side=tk.LEFT, padx=(0, 10))
+        ttk.Label(search_layout, text="🔍", font=('Segoe UI', 14), bootstyle="inverse-secondary").pack(side=tk.LEFT, padx=(0, 15))
         
         # Campo de búsqueda principal
         self.var_terminos = StringVar()
         self.entry_busqueda = ttk.Entry(
-            search_frame,
+            search_layout,
             textvariable=self.var_terminos,
-            font=('Segoe UI', 12),
+            font=('Segoe UI', 12), # Fuente más grande
             width=50
         )
-        self.entry_busqueda.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 10))
+        self.entry_busqueda.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 15))
         self.entry_busqueda.bind('<Return>', lambda e: self.buscar())
         
         # Placeholder
@@ -41,7 +46,8 @@ class PanelBusqueda:
         def on_focus_in(event):
             if self.entry_busqueda.get() == "Buscar cotizaciones...":
                 self.entry_busqueda.delete(0, tk.END)
-                self.entry_busqueda.config(foreground='black')
+                # Restaurar color por defecto del tema
+                self.entry_busqueda.configure(foreground=ttk.Style().colors.inputfg)
         
         def on_focus_out(event):
             if not self.entry_busqueda.get():
@@ -53,51 +59,52 @@ class PanelBusqueda:
         
         # Botón de búsqueda
         self.btn_buscar = ttk.Button(
-            search_frame,
+            search_layout,
             text="Buscar",
             command=self.buscar,
-            style='Primary.TButton',
+            bootstyle="primary",
             state='disabled'
         )
         self.btn_buscar.pack(side=tk.LEFT)
         
         # Botón de opciones avanzadas
         self.btn_avanzado = ttk.Button(
-            search_frame,
+            search_layout,
             text="⚙ Avanzado",
-            command=self.toggle_avanzado
+            command=self.toggle_avanzado,
+            bootstyle="light-outline"
         )
         self.btn_avanzado.pack(side=tk.LEFT, padx=(10, 0))
         
         # Panel de opciones avanzadas (inicialmente oculto)
-        self.frame_avanzado = ttk.Frame(self.frame)
+        self.frame_avanzado = ttk.Frame(card_frame, bootstyle="secondary")
         
         # Opciones de búsqueda
-        opts_frame = ttk.Frame(self.frame_avanzado)
+        opts_frame = ttk.Frame(self.frame_avanzado, bootstyle="secondary")
         opts_frame.pack(fill=tk.X, pady=5)
         
         # Tipo de búsqueda
-        ttk.Label(opts_frame, text="Tipo:").pack(side=tk.LEFT, padx=(0, 5))
+        ttk.Label(opts_frame, text="Tipo:", bootstyle="inverse-secondary").pack(side=tk.LEFT, padx=(0, 10))
         self.var_tipo = StringVar(value="contiene")
         tipos = [("Contiene", "contiene"), ("Exacta", "exacta"), 
                 ("Comienza con", "inicia"), ("Termina con", "termina")]
         
         for text, value in tipos:
-            rb = ttk.Radiobutton(opts_frame, text=text, 
-                                variable=self.var_tipo, value=value)
-            rb.pack(side=tk.LEFT, padx=5)
+            # Usar estilo por defecto para radiobuttons, se ven bien en clam
+            rb = ttk.Radiobutton(opts_frame, text=text, variable=self.var_tipo, value=value, bootstyle="info-toolbutton")
+            rb.pack(side=tk.LEFT, padx=10)
         
         # Case sensitive
         self.var_case = BooleanVar(value=False)
         cb_case = ttk.Checkbutton(opts_frame, text="Case Sensitive",
-                                 variable=self.var_case)
-        cb_case.pack(side=tk.LEFT, padx=(20, 0))
+                                 variable=self.var_case, bootstyle="round-toggle")
+        cb_case.pack(side=tk.LEFT, padx=(30, 0))
         
         # Columnas específicas
-        cols_frame = ttk.Frame(self.frame_avanzado)
+        cols_frame = ttk.Frame(self.frame_avanzado, bootstyle="secondary")
         cols_frame.pack(fill=tk.X, pady=5)
         
-        ttk.Label(cols_frame, text="Columnas:").pack(side=tk.LEFT)
+        ttk.Label(cols_frame, text="Columnas:", bootstyle="inverse-secondary", width=10).pack(side=tk.LEFT)
         self.var_columnas = StringVar()
         self.entry_columnas = ttk.Entry(cols_frame, 
                                        textvariable=self.var_columnas,
@@ -106,10 +113,10 @@ class PanelBusqueda:
         self.entry_columnas.insert(0, "Todas las columnas")
         
         # Hojas específicas
-        sheets_frame = ttk.Frame(self.frame_avanzado)
+        sheets_frame = ttk.Frame(self.frame_avanzado, bootstyle="secondary")
         sheets_frame.pack(fill=tk.X, pady=5)
         
-        ttk.Label(sheets_frame, text="Hojas:").pack(side=tk.LEFT)
+        ttk.Label(sheets_frame, text="Hojas:", bootstyle="inverse-secondary", width=10).pack(side=tk.LEFT)
         self.var_hojas = StringVar()
         self.entry_hojas = ttk.Entry(sheets_frame, 
                                     textvariable=self.var_hojas,
@@ -118,13 +125,13 @@ class PanelBusqueda:
         self.entry_hojas.insert(0, "Todas las hojas")
         
         # Botones en panel avanzado
-        btn_frame = ttk.Frame(self.frame_avanzado)
-        btn_frame.pack(fill=tk.X, pady=(10, 0))
+        btn_frame = ttk.Frame(self.frame_avanzado, bootstyle="secondary")
+        btn_frame.pack(fill=tk.X, pady=(15, 0))
         
         ttk.Button(btn_frame, text="Aplicar Filtros",
-                  command=self.buscar).pack(side=tk.LEFT)
+                  command=self.buscar, bootstyle="primary").pack(side=tk.LEFT)
         ttk.Button(btn_frame, text="Limpiar",
-                  command=self.limpiar).pack(side=tk.LEFT, padx=(10, 0))
+                  command=self.limpiar, bootstyle="light-outline").pack(side=tk.LEFT, padx=(10, 0))
         
     def buscar(self):
         """Ejecuta la búsqueda"""
@@ -153,7 +160,7 @@ class PanelBusqueda:
             self.frame_avanzado.pack_forget()
             self.btn_avanzado.config(text="⚙ Avanzado")
         else:
-            self.frame_avanzado.pack(fill=tk.X, pady=(10, 0))
+            self.frame_avanzado.pack(fill=tk.X, pady=(20, 0))
             self.btn_avanzado.config(text="▲ Simple")
     
     def limpiar(self):
@@ -183,7 +190,7 @@ class PanelBusqueda:
         self.entry_busqueda.focus_set()
         if self.entry_busqueda.get() == "Buscar cotizaciones...":
             self.entry_busqueda.delete(0, tk.END)
-            self.entry_busqueda.config(foreground='black')
+            self.entry_busqueda.configure(foreground=ttk.Style().colors.inputfg)
     
     def pack(self, **kwargs):
         """Pack del frame principal"""

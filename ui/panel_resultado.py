@@ -1,6 +1,8 @@
 # ui/panel_resultados.py
 import tkinter as tk
-from tkinter import ttk, scrolledtext, messagebox
+import ttkbootstrap as ttk
+from ttkbootstrap.constants import *
+from tkinter import scrolledtext, messagebox
 import pandas as pd
 from datetime import datetime
 import matplotlib.pyplot as plt
@@ -36,7 +38,7 @@ class PanelResultados:
             self.frame_inicial,
             text="🎯 Realiza una búsqueda para ver resultados aquí",
             font=('Segoe UI', 12),
-            foreground='gray'
+            bootstyle="secondary"
         )
         lbl_inicial.pack(expand=True, pady=100)
         
@@ -45,6 +47,7 @@ class PanelResultados:
     
     def crear_barra_herramientas(self):
         """Crea la barra de herramientas"""
+        self.toolbar = ttk.Frame(self.frame, style='TFrame')
         self.toolbar = ttk.Frame(self.frame)
         self.toolbar.pack(fill=tk.X, padx=5, pady=5)
         
@@ -53,7 +56,8 @@ class PanelResultados:
             self.toolbar,
             text="📤 Exportar",
             command=self.exportar_resultados,
-            state='disabled'
+            state='disabled',
+            bootstyle="success-outline"
         )
         self.btn_exportar.pack(side=tk.LEFT, padx=2)
         
@@ -61,7 +65,8 @@ class PanelResultados:
             self.toolbar,
             text="📊 Gráfico",
             command=self.mostrar_grafico,
-            state='disabled'
+            state='disabled',
+            bootstyle="info-outline"
         )
         self.btn_grafico.pack(side=tk.LEFT, padx=2)
         
@@ -69,14 +74,16 @@ class PanelResultados:
             self.toolbar,
             text="📈 Estadísticas",
             command=self.mostrar_estadisticas,
-            state='disabled'
+            state='disabled',
+            bootstyle="info-outline"
         )
         self.btn_estadisticas.pack(side=tk.LEFT, padx=2)
         
         self.btn_limpiar = ttk.Button(
             self.toolbar,
             text="🗑️ Limpiar",
-            command=self.limpiar_resultados
+            command=self.limpiar_resultados,
+            bootstyle="danger-outline"
         )
         self.btn_limpiar.pack(side=tk.LEFT, padx=2)
         
@@ -84,9 +91,9 @@ class PanelResultados:
         self.lbl_contador = ttk.Label(
             self.toolbar,
             text="0 resultados",
-            foreground='gray'
+            bootstyle="secondary"
         )
-        self.lbl_contador.pack(side=tk.RIGHT, padx=10)
+        self.lbl_contador.pack(side=tk.RIGHT, padx=10, pady=5)
     
     def mostrar_resultados(self, resultados: dict):
         """Muestra los resultados en el notebook"""
@@ -109,7 +116,7 @@ class PanelResultados:
         # Actualizar contador
         self.lbl_contador.config(
             text=f"📊 {total_registros} resultados en {len(resultados)} hojas",
-            foreground='green'
+            bootstyle="success"
         )
         
         # Habilitar botones
@@ -119,7 +126,7 @@ class PanelResultados:
     
     def crear_tab_resultados(self, nombre_hoja: str, dataframe: pd.DataFrame):
         """Crea una pestaña con resultados de una hoja"""
-        # Frame para la pestaña
+        # Frame para la pestaña (usar estilo por defecto que es background)
         tab_frame = ttk.Frame(self.notebook)
         
         # Frame con scrollbars
@@ -182,18 +189,19 @@ class PanelResultados:
         setattr(tab_frame, "treeview", tree)
         
         # Frame de información
+        info_frame = ttk.Frame(tab_frame, style='TFrame')
         info_frame = ttk.Frame(tab_frame)
         info_frame.pack(fill=tk.X, padx=5, pady=2)
         
         ttk.Label(info_frame, 
                  text=f"Mostrando {len(datos_a_mostrar)} de {len(dataframe)} registros",
-                 foreground='gray',
+                 bootstyle="secondary",
                  font=('Segoe UI', 9)).pack(side=tk.LEFT)
         
         if len(dataframe) > 1000:
             ttk.Label(info_frame,
                      text="⚠️ Limitado a 1000 registros para visualización",
-                     foreground='orange',
+                     bootstyle="warning",
                      font=('Segoe UI', 9)).pack(side=tk.RIGHT)
     
     def ordenar_columna(self, tree, columna):
@@ -226,10 +234,17 @@ class PanelResultados:
             # Resaltar fila
             tree.item(item, tags=('selected',))
             tree.tag_configure('selected', background='#e8f4f8')
+        # Esta función originalmente resaltaba la fila bajo el cursor.
+        # Los temas de ttkbootstrap a menudo manejan el resaltado (hover),
+        # y el color de fondo codificado ('#e8f4f8') no funciona bien en temas oscuros.
+        # Se deja el método por si se quiere implementar un tooltip real en el futuro,
+        # pero la funcionalidad de resaltado se ha eliminado para mantener la consistencia
+        # visual del tema.
+        pass
     
     def mostrar_sin_resultados(self):
         """Muestra mensaje cuando no hay resultados"""
-        self.lbl_contador.config(text="0 resultados", foreground='red')
+        self.lbl_contador.config(text="0 resultados", bootstyle="danger")
         
         # Limpiar pestañas existentes
         for tab in self.notebook.tabs():
@@ -243,7 +258,7 @@ class PanelResultados:
             frame_vacio,
             text="❌ No se encontraron resultados para la búsqueda",
             font=('Segoe UI', 11),
-            foreground='red'
+            bootstyle="danger"
         ).pack(expand=True, pady=100)
     
     def exportar_resultados(self):
@@ -408,7 +423,7 @@ class PanelResultados:
         self.resultados_actuales = {}
         
         # Actualizar contador
-        self.lbl_contador.config(text="0 resultados", foreground='gray')
+        self.lbl_contador.config(text="0 resultados", bootstyle="secondary")
         
         # Deshabilitar botones
         self.btn_exportar.config(state='disabled')
