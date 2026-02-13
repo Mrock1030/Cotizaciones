@@ -1,0 +1,41 @@
+#!/bin/bash
+
+# Detectar directorio de instalación
+DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )"
+APP_NAME="mcp-cotizaciones"
+USER_DATA_DIR="$HOME/.local/share/$APP_NAME"
+
+# Colores para la terminal (estilo Arch)
+BLUE='\033[0;34m'
+RED='\033[0;31m'
+NC='\033[0m' # No Color
+
+# Lógica de entorno virtual inteligente
+# 1. Si existe localmente (modo portable/dev), usarlo
+if [ -d "$DIR/venv" ]; then
+    VENV_PATH="$DIR/venv"
+# 2. Si no, usar el del usuario en .local (modo instalado)
+else
+    VENV_PATH="$USER_DATA_DIR/venv"
+fi
+
+# Si no existe el venv seleccionado, crearlo automáticamente
+if [ ! -d "$VENV_PATH" ]; then
+    echo -e "${BLUE}:: Configurando entorno inicial en $VENV_PATH...${NC}"
+    mkdir -p "$(dirname "$VENV_PATH")"
+    python3 -m venv "$VENV_PATH"
+    
+    source "$VENV_PATH/bin/activate"
+    
+    echo -e "${BLUE}:: Instalando dependencias...${NC}"
+    pip install --upgrade pip
+    if [ -f "$DIR/requirements.txt" ]; then
+        pip install -r "$DIR/requirements.txt"
+    fi
+else
+    source "$VENV_PATH/bin/activate"
+fi
+
+# Ejecutar la aplicación desde su directorio
+cd "$DIR"
+python3 main.py "$@"

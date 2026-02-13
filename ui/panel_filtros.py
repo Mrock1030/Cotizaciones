@@ -50,12 +50,6 @@ class PanelFiltros:
         # Separador
         ttk.Separator(self.scrollable_frame, orient='horizontal').pack(fill=tk.X, pady=15)
         
-        # Sección: Filtros por Precio
-        self.crear_seccion_precios()
-        
-        # Separador
-        ttk.Separator(self.scrollable_frame, orient='horizontal').pack(fill=tk.X, pady=15)
-        
         # Botones de acción
         self.crear_botones_accion()
     
@@ -104,21 +98,6 @@ class PanelFiltros:
         self.var_fecha_inicio.set(inicio.strftime('%Y-%m-%d'))
         self.var_fecha_fin.set(hoy.strftime('%Y-%m-%d'))
 
-    def crear_seccion_precios(self):
-        """Crea la sección de filtros por precio/valor"""
-        frame = ttk.LabelFrame(self.scrollable_frame, text="💰 Filtros por Valor")
-        frame.pack(fill=tk.X, pady=(0, 10))
-        
-        # Mínimo
-        ttk.Label(frame, text="Mínimo:").grid(row=0, column=0, sticky='w', pady=5)
-        self.var_precio_min = DoubleVar(value=0.0)
-        ttk.Entry(frame, textvariable=self.var_precio_min, width=15).grid(row=0, column=1, padx=5)
-        
-        # Máximo
-        ttk.Label(frame, text="Máximo:").grid(row=1, column=0, sticky='w', pady=5)
-        self.var_precio_max = DoubleVar(value=0.0)
-        ttk.Entry(frame, textvariable=self.var_precio_max, width=15).grid(row=1, column=1, padx=5)
-
     def crear_botones_accion(self):
         """Crea los botones de aplicar y limpiar"""
         frame = ttk.Frame(self.scrollable_frame, style='TFrame')
@@ -136,9 +115,7 @@ class PanelFiltros:
         """Recopila los filtros y llama al callback"""
         filtros = {
             'fecha_inicio': self.var_fecha_inicio.get(),
-            'fecha_fin': self.var_fecha_fin.get(),
-            'precio_min': self.var_precio_min.get(),
-            'precio_max': self.var_precio_max.get()
+            'fecha_fin': self.var_fecha_fin.get()
         }
         if self.callback_aplicar:
             self.callback_aplicar(filtros)
@@ -147,8 +124,6 @@ class PanelFiltros:
         """Resetea los filtros"""
         self.var_fecha_inicio.set("")
         self.var_fecha_fin.set("")
-        self.var_precio_min.set(0.0)
-        self.var_precio_max.set(0.0)
 
     def pack(self, **kwargs):
         """Pack del frame principal"""

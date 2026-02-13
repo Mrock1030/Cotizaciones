@@ -16,6 +16,15 @@ class PanelResultados:
         self.resultados_actuales = {}
         self.figuras_graficos = []
         
+        # Variables de paginación
+        self.pagina_actual = 1
+        self.registros_por_pagina = 50
+        self.df_resultados = None
+        self.tree = None
+        self.lbl_paginacion = None
+        self.btn_prev = None
+        self.btn_next = None
+        
         self.crear_widgets()
     
     def crear_widgets(self):
@@ -105,17 +114,60 @@ class PanelResultados:
             return
         
         self.resultados_actuales = resultados
-        total_registros = 0
         
-        # Crear una pestaña por cada hoja con resultados
+        # Combinar todos los resultados en un único DataFrame
+        dfs = []
         for hoja, df in resultados.items():
             if len(df) > 0:
-                total_registros += len(df)
-                self.crear_tab_resultados(hoja, df)
+                # Asegurar que la columna Hoja existe
+                df_temp = df.copy()
+                if 'Hoja' not in df_temp.columns:
+                    df_temp.insert(0, 'Hoja', hoja)
+                dfs.append(df_temp)
+        
+        if not dfs:
+            self.mostrar_sin_resultados()
+            return
+            
+        # Concatenar todos los dataframes
+        df_unificado = pd.concat(dfs, ignore_index=True)
+        
+        # Reordenar columnas para priorizar: Palabra encontrada (Producto), Hoja, Autor, Fecha
+        cols = list(df_unificado.columns)
+        cols_prioritarias = []
+        
+        # 1. Producto/Descripción (Palabra encontrada)
+        col_producto = next((c for c in cols if any(x in c.lower() for x in ['producto', 'descripcion', 'item', 'detalle', 'nombre'])), None)
+        if col_producto:
+            cols_prioritarias.append(col_producto)
+            
+        # 2. Hoja
+        if 'Hoja' in cols:
+            cols_prioritarias.append('Hoja')
+            
+        # 3. Autor y Fecha
+        col_autor = next((c for c in cols if any(x in c.lower() for x in ['usuario', 'user', 'autor', 'editor'])), None)
+        if col_autor and col_autor not in cols_prioritarias:
+            cols_prioritarias.append(col_autor)
+            
+        col_fecha = next((c for c in cols if any(x in c.lower() for x in ['fecha', 'date', 'time', 'creado', 'modificado'])), None)
+        if col_fecha and col_fecha not in cols_prioritarias:
+            cols_prioritarias.append(col_fecha)
+            
+        # Resto de columnas
+        otras_cols = [c for c in cols if c not in cols_prioritarias]
+        df_final = df_unificado[cols_prioritarias + otras_cols]
+        
+        # Guardar DataFrame completo para paginación
+        self.df_resultados = df_final
+        self.pagina_actual = 1
+        
+        # Mostrar en una única pestaña
+        self.crear_tab_resultados("Resultados", df_final)
         
         # Actualizar contador
         self.lbl_contador.config(
-            text=f"📊 {total_registros} resultados en {len(resultados)} hojas",
+            text=f"📊 {len(df_final)} resultados encontrados",
             bootstyle="success"
         )
         
@@ -143,6 +195,7 @@ class PanelResultados:
         
         # Pack widgets
         tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        self.tree = tree  # Guardar referencia
         vsb.pack(side=tk.RIGHT, fill=tk.Y)
         hsb.pack(side=tk.BOTTOM, fill=tk.X)
         
@@ -165,20 +218,6 @@ class PanelResultados:
             )
             tree.column(col, width=int(ancho_col), minwidth=50)
         
-        # Insertar datos (limitado para rendimiento)
-        datos_a_mostrar = dataframe.head(1000)  # Máximo 1000 filas para visualización
-        
-        for i, row in datos_a_mostrar.iterrows():
-            valores = []
-            for val in row:
-                if pd.isna(val):
-                    valores.append("")
-                elif isinstance(val, pd.Timestamp):
-                    valores.append(val.strftime('%Y-%m-%d %H:%M'))
-                else:
-                    valores.append(str(val)[:100])  # Limitar longitud
-            tree.insert("", "end", values=valores)
-        
         # Agregar tooltip para filas
         tree.bind("<Motion>", lambda e: self.mostrar_tooltip(tree, e))
         
@@ -188,21 +227,77 @@ class PanelResultados:
         # Guardar referencia al árbol
         setattr(tab_frame, "treeview", tree)
         
-        # Frame de información
-        info_frame = ttk.Frame(tab_frame, style='TFrame')
-        info_frame = ttk.Frame(tab_frame)
-        info_frame.pack(fill=tk.X, padx=5, pady=2)
+        # Frame de paginación
+        self.crear_controles_paginacion(tab_frame)
         
-        ttk.Label(info_frame, 
-                 text=f"Mostrando {len(datos_a_mostrar)} de {len(dataframe)} registros",
-                 bootstyle="secondary",
-                 font=('Segoe UI', 9)).pack(side=tk.LEFT)
+        # Cargar primera página
+        self.actualizar_tabla()
+
+    def crear_controles_paginacion(self, parent):
+        """Crea los controles de paginación"""
+        frame_pag = ttk.Frame(parent)
+        frame_pag.pack(fill=tk.X, padx=5, pady=5)
         
-        if len(dataframe) > 1000:
-            ttk.Label(info_frame,
-                     text="⚠️ Limitado a 1000 registros para visualización",
-                     bootstyle="warning",
-                     font=('Segoe UI', 9)).pack(side=tk.RIGHT)
+        # Contenedor centrado
+        container = ttk.Frame(frame_pag)
+        container.pack(anchor=tk.CENTER)
+        
+        self.btn_prev = ttk.Button(container, text="◀ Anterior", 
+                                 command=lambda: self.cambiar_pagina(-1),
+                                 bootstyle="outline")
+        self.btn_prev.pack(side=tk.LEFT, padx=5)
+        
+        self.lbl_paginacion = ttk.Label(container, text="Página 1", font=('Segoe UI', 10))
+        self.lbl_paginacion.pack(side=tk.LEFT, padx=15)
+        
+        self.btn_next = ttk.Button(container, text="Siguiente ▶", 
+                                 command=lambda: self.cambiar_pagina(1),
+                                 bootstyle="outline")
+        self.btn_next.pack(side=tk.LEFT, padx=5)
+
+    def cambiar_pagina(self, delta):
+        """Cambia la página actual"""
+        self.pagina_actual += delta
+        self.actualizar_tabla()
+
+    def actualizar_tabla(self):
+        """Actualiza la tabla con los datos de la página actual"""
+        if self.df_resultados is None or self.tree is None:
+            return
+            
+        # Limpiar tabla
+        for item in self.tree.get_children():
+            self.tree.delete(item)
+            
+        # Calcular slice
+        total_registros = len(self.df_resultados)
+        total_paginas = max(1, (total_registros + self.registros_por_pagina - 1) // self.registros_por_pagina)
+        
+        # Asegurar límites de página
+        self.pagina_actual = max(1, min(self.pagina_actual, total_paginas))
+        
+        inicio = (self.pagina_actual - 1) * self.registros_por_pagina
+        fin = min(inicio + self.registros_por_pagina, total_registros)
+        
+        subset = self.df_resultados.iloc[inicio:fin]
+        
+        # Insertar datos
+        for i, row in subset.iterrows():
+            valores = []
+            for val in row:
+                if pd.isna(val):
+                    valores.append("")
+                elif isinstance(val, pd.Timestamp):
+                    valores.append(val.strftime('%Y-%m-%d %H:%M'))
+                else:
+                    valores.append(str(val)[:100])
+            self.tree.insert("", "end", values=valores)
+            
+        # Actualizar controles
+        self.lbl_paginacion.config(text=f"Página {self.pagina_actual} de {total_paginas} ({total_registros} registros)")
+        
+        self.btn_prev.config(state='normal' if self.pagina_actual > 1 else 'disabled')
+        self.btn_next.config(state='normal' if self.pagina_actual < total_paginas else 'disabled')
     
     def ordenar_columna(self, tree, columna):
         """Ordena el treeview por columna"""
@@ -412,29 +507,21 @@ class PanelResultados:
     
     def limpiar_resultados(self):
         """Limpia todos los resultados"""
-        # Limpiar pestañas
+        self.resultados_actuales = {}
+        self.df_resultados = None
+        
+        # Eliminar todas las pestañas
         for tab in self.notebook.tabs():
             self.notebook.forget(tab)
-        
-        # Agregar pestaña inicial
-        self.notebook.add(self.frame_inicial, text="Resultados")
-        
-        # Limpiar variables
-        self.resultados_actuales = {}
-        
-        # Actualizar contador
+            
+        # Resetear contador
         self.lbl_contador.config(text="0 resultados", bootstyle="secondary")
         
         # Deshabilitar botones
         self.btn_exportar.config(state='disabled')
         self.btn_grafico.config(state='disabled')
         self.btn_estadisticas.config(state='disabled')
-        
-        # Limpiar figuras de gráficos
-        for fig in self.figuras_graficos:
-            plt.close(fig)
-        self.figuras_graficos.clear()
-    
+
     def pack(self, **kwargs):
-        """Pack del frame principal"""
+        """Permite empaquetar el frame principal desde fuera"""
         self.frame.pack(**kwargs)

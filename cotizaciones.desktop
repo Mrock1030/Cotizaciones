@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=MCP Cotizaciones Pro
+Comment=Sistema de Búsqueda y Cotizaciones Avanzado
+Exec=/opt/mcp-cotizaciones/cotizaciones.bin
+Icon=/opt/mcp-cotizaciones/assets/icon.ico
+Terminal=false
+Type=Application
+Categories=Office;Finance;Utility;
+StartupNotify=true
+Keywords=excel;cotizaciones;busqueda;

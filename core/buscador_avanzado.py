@@ -340,7 +340,7 @@ class BuscadorAvanzado:
     
     def filtrar_resultados(self, resultados: Dict[str, pd.DataFrame], filtros: Dict) -> Dict[str, pd.DataFrame]:
         """
-        Filtra los resultados actuales basado en Fecha y Monto.
+        Filtra los resultados actuales basado en Fecha de Edición o Creación.
         """
         resultados_filtrados = {}
         
@@ -367,24 +367,6 @@ class BuscadorAvanzado:
                         date_mask |= col_mask
                     mask &= date_mask
 
-            # 2. Filtro de Monto (Busca columnas numéricas)
-            precio_min = filtros.get('precio_min', 0.0)
-            precio_max = filtros.get('precio_max', 0.0)
-            
-            if precio_min > 0 or precio_max > 0:
-                num_cols = df_filtrado.select_dtypes(include=['number']).columns
-                if not num_cols.empty:
-                    # Similar a fecha, si alguna columna numérica cumple el rango
-                    num_mask = pd.Series([False] * len(df_filtrado))
-                    for col in num_cols:
-                        col_mask = pd.Series([True] * len(df_filtrado))
-                        if precio_min > 0:
-                            col_mask &= (df_filtrado[col] >= precio_min)
-                        if precio_max > 0:
-                            col_mask &= (df_filtrado[col] <= precio_max)
-                        num_mask |= col_mask
-                    mask &= num_mask
-            
             if mask.any():
                 resultados_filtrados[hoja] = df_filtrado[mask]
                 
@@ -412,129 +394,4 @@ class BuscadorAvanzado:
                         mask = mask & (df_filtrado[col] >= valor['min']) & (df_filtrado[col] <= valor['max'])
                     elif 'valores' in valor:
                         mask = mask & df_filtrado[col].isin(valor['valores'])
-                elif valor is not None:
-                    # Filtro simple
-                    mask = mask & (df_filtrado[col] == valor)
-            
-            if mask.any():
-                resultados_filtrados[hoja] = df_filtrado[mask]
-        
-        return resultados_filtrados
-    
-    def obtener_estadisticas(self) -> Dict[str, Any]:
-        """Obtiene estadísticas detalladas del archivo"""
-        stats = {
-            'total_hojas': len(self.dataframes),
-            'total_registros': sum(len(df) for df in self.dataframes.values()),
-            'hojas': {},
-            'columnas_detectadas': self.columnas_detectadas,
-            'resumen': {}
-        }
-        
-        for hoja, df in self.dataframes.items():
-            stats['hojas'][hoja] = self.metadata[hoja]
-            
-            # Resumen por tipo de columna
-            numeric_cols = df.select_dtypes(include=['number']).columns.tolist()
-            date_cols = df.select_dtypes(include=['datetime']).columns.tolist()
-            text_cols = df.select_dtypes(include=['object']).columns.tolist()
-            
-            stats['hojas'][hoja]['resumen_tipos'] = {
-                'numericas': len(numeric_cols),
-                'fechas': len(date_cols),
-                'texto': len(text_cols)
-            }
-        
-        # Generar resumen general
-        stats['resumen'] = {
-            'hojas_mas_grandes': sorted(
-                [(hoja, len(df)) for hoja, df in self.dataframes.items()],
-                key=lambda x: x[1],
-                reverse=True
-            )[:5],
-            'columnas_comunes': self._encontrar_columnas_comunes(),
-            'rangos_fechas': self._obtener_rangos_fechas()
-        }
-        
-        return stats
-    
-    def _encontrar_columnas_comunes(self) -> Dict[str, List[str]]:
-        """Encuentra columnas comunes entre hojas"""
-        comunes = {}
-        
-        if not self.dataframes:
-            return comunes
-        
-        # Obtener todas las columnas únicas
-        todas_columnas = set()
-        for df in self.dataframes.values():
-            todas_columnas.update(df.columns)
-        
-        # Encontrar columnas presentes en múltiples hojas
-        for columna in todas_columnas:
-            hojas_con_columna = []
-            for hoja, df in self.dataframes.items():
-                if columna in df.columns:
-                    hojas_con_columna.append(hoja)
-            
-            if len(hojas_con_columna) > 1:
-                comunes[columna] = hojas_con_columna
-        
-        return comunes
-    
-    def _obtener_rangos_fechas(self) -> Dict[str, Dict]:
-        """Obtiene rangos de fechas del archivo"""
-        rangos = {}
-        
-        for hoja, df in self.dataframes.items():
-            date_cols = df.select_dtypes(include=['datetime']).columns
-            
-            for col in date_cols:
-                fecha_min = df[col].min()
-                fecha_max = df[col].max()
-                
-                if pd.notna(fecha_min) and pd.notna(fecha_max):
-                    if hoja not in rangos:
-                        rangos[hoja] = {}
-                    
-                    rangos[hoja][col] = {
-                        'min': fecha_min.strftime('%Y-%m-%d'),
-                        'max': fecha_max.strftime('%Y-%m-%d'),
-                        'dias': (fecha_max - fecha_min).days
-                    }
-        
-        return rangos
-    
-    def exportar_resultados(self, resultados: Dict[str, pd.DataFrame], 
-                           formato: str = 'excel', 
-                           ruta: str = None) -> str:
-        """Exporta resultados a diferentes formatos"""
-        from core.exportador import Exportador
-        exportador = Exportador(resultados)
-        
-        if formato.lower() == 'excel':
-            return exportador.exportar_excel(ruta)
-        elif formato.lower() == 'csv':
-            return exportador.exportar_csv(ruta)
-        elif formato.lower() == 'json':
-            return exportador.exportar_json(ruta)
-        else:
-            raise ValueError(f"Formato no soportado: {formato}")
-    
-    def obtener_sugerencias(self, texto: str, limite: int = 10) -> List[str]:
-        """Obtiene sugerencias de búsqueda basadas en datos"""
-        sugerencias = set()
-        
-        for df in self.dataframes.values():
-            for col in df.columns:
-                if pd.api.types.is_string_dtype(df[col]):
-                    # Buscar coincidencias parciales
-                    matches = df[col].astype(str).str.contains(
-                        texto, case=False, na=False, regex=False
-                    )
-                    
-                    if matches.any():
-                        valores_unicos = df[col][matches].dropna().unique()
-                        sugerencias.update(valores_unicos[:limite])
-        
-        return list(sugerencias)[:limite]
+  

@@ -1,0 +1,45 @@
+#!/bin/bash
+
+# Obtener directorio del script
+DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )"
+cd "$DIR"
+
+# Colores
+GREEN='\033[0;32m'
+BLUE='\033[0;34m'
+RED='\033[0;31m'
+NC='\033[0m'
+
+echo -e "${BLUE}:: Instalador de Dependencias MCP Cotizaciones Pro${NC}"
+
+# 1. Verificar si tk está instalado en el sistema (requerido para Arch)
+if ! python3 -c "import tkinter" &> /dev/null; then
+    echo -e "${RED}:: Advertencia: 'tkinter' no parece estar instalado en el sistema.${NC}"
+    echo "   En Arch Linux, instálalo con: sudo pacman -S tk"
+    echo "   Presiona Enter para continuar de todos modos o Ctrl+C para cancelar..."
+    read
+fi
+
+# 2. Crear entorno virtual si no existe
+if [ ! -d "venv" ]; then
+    echo -e "${BLUE}:: Creando entorno virtual (venv)...${NC}"
+    python3 -m venv venv
+else
+    echo -e "${BLUE}:: Entorno virtual detectado.${NC}"
+fi
+
+# 3. Activar entorno e instalar
+source venv/bin/activate
+
+echo -e "${BLUE}:: Instalando librerías Python...${NC}"
+pip install --upgrade pip
+
+if [ -f "requirements.txt" ]; then
+    pip install -r requirements.txt
+else
+    # Instalación manual si no existe requirements.txt
+    pip install ttkbootstrap pandas openpyxl matplotlib seaborn numpy xlrd pyxlsb
+fi
+
+echo -e "${GREEN}:: ¡Instalación completada!${NC}"
+echo -e "Ejecuta el programa con: ${BLUE}./cotizaciones.bin${NC}"
