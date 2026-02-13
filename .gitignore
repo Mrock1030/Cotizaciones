@@ -1,0 +1,11 @@
+# Bytecode de Python (archivos .pyc y carpetas __pycache__)
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Entornos Virtuales (creado por cotizaciones.bin / install.bin)
+venv/
+env/
+
+
